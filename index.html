@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Calculator</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: radial-gradient(circle at 20% 50%, rgba(120,119,198,0.3) 0%, transparent 50%),
+                        radial-gradient(circle at 80% 20%, rgba(255,119,198,0.3) 0%, transparent 50%),
+                        radial-gradient(circle at 40% 80%, rgba(120,219,255,0.3) 0%, transparent 50%),
+                        linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        .calc {
+            background: rgba(255,255,255,0.15);
+            backdrop-filter: blur(25px);
+            border-radius: 30px;
+            border: 1px solid rgba(255,255,255,0.2);
+            padding: 24px;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.3);
+            width: 320px;
+        }
+
+        #display {
+            width: 100%;
+            height: 72px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 18px;
+            border: none;
+            font-size: 24px;
+            text-align: right;
+            color: white;
+            padding: 0 20px;
+            margin-bottom: 18px;
+            font-weight: 400;
+            box-shadow: inset 0 4px 20px rgba(0,0,0,0.3);
+            transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+            box-sizing: border-box;
+        }
+
+        #display.glow {
+            box-shadow: inset 0 4px 20px rgba(0,0,0,0.3), 0 0 0 2px rgba(255,255,255,0.18), 0 0 24px rgba(255,255,255,0.35);
+            transform: scale(1.01);
+        }
+
+        #display.error {
+            background: rgba(220, 38, 38, 0.28);
+            box-shadow: inset 0 4px 20px rgba(80,0,0,0.35), 0 0 24px rgba(255, 90, 90, 0.45);
+        }
+
+        .sci-toggle {
+            width: 100%;
+            height: 40px;
+            background: linear-gradient(45deg, #ff6b6b, #feca57);
+            border: none;
+            border-radius: 18px;
+            color: white;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-bottom: 14px;
+            box-shadow: 0 6px 20px rgba(254,202,87,0.4);
+            transition: all 0.3s ease;
+        }
+
+        .sci-toggle:hover {
+            transform: scale(1.02);
+            box-shadow: 0 8px 25px rgba(254,202,87,0.6);
+        }
+
+        .sci-row {
+            display: grid;
+            grid-template-columns: repeat(4,1fr);
+            gap: 10px;
+            margin-bottom: 14px;
+            opacity: 1;
+            max-height: 100px;
+            overflow: hidden;
+            transition: opacity 0.3s ease, max-height 0.3s ease, margin 0.3s ease;
+        }
+
+        .sci-row.hidden {
+            opacity: 0;
+            max-height: 0;
+            margin-bottom: 0;
+        }
+
+        .buttons {
+            display: grid;
+            grid-template-columns: repeat(4,1fr);
+            gap: 10px;
+        }
+
+        button {
+            height: 56px;
+            border: none;
+            border-radius: 18px;
+            font-size: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s cubic-bezier(.25,.46,.45,.94);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+        }
+
+        button::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.8) 0%, transparent 50%);
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+
+        button:active::before {
+            opacity: 1;
+            animation: ripple 0.6s ease-out;
+        }
+
+        @keyframes ripple {
+            to {
+                transform: scale(4);
+                opacity: 0;
+            }
+        }
+
+        button:active {
+            transform: scale(0.93) translateY(2px);
+        }
+
+        button:hover:not(:active) {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 35px rgba(0,0,0,0.3);
+        }
+
+        .num {
+            background: linear-gradient(145deg, #f7f8fc 0%, #e2e8f0 100%);
+            color: #374151;
+        }
+
+        .op {
+            background: linear-gradient(145deg, #ef4444 0%, #dc2626 100%);
+            color: white;
+        }
+
+        .func {
+            background: linear-gradient(145deg, #3b82f6 0%, #1d4ed8 100%);
+            color: white;
+        }
+
+        .equals {
+            background: linear-gradient(145deg, #10b981 0%, #059669 100%);
+            color: white;
+            grid-column: 3 / 5;
+        }
+
+        .zero {
+            grid-column: 1 / 3;
+        }
+
+        .clear {
+            background: linear-gradient(145deg, #f59e0b 0%, #d97706 100%);
+            color: white;
+        }
+
+        #history {
+            margin-top: 16px;
+            height: 88px;
+            overflow-y: auto;
+            background: rgba(0,0,0,0.2);
+            border-radius: 14px;
+            padding: 12px;
+            color: rgba(255,255,255,0.9);
+            font-size: 12px;
+            line-height: 1.4;
+            scrollbar-width: thin;
+            box-sizing: border-box;
+        }
+
+        #history:empty::before {
+            content: 'History will appear here';
+            color: rgba(255,255,255,0.55);
+        }
+
+        .history-item {
+            padding: 4px 0;
+            border-left: 3px solid rgba(255,255,255,0.25);
+            padding-left: 8px;
+            margin-bottom: 6px;
+        }
+
+        .symbol-splash {
+            position: fixed;
+            font-size: 28px;
+            font-weight: bold;
+            pointer-events: none;
+            z-index: 3000;
+            color: rgba(255,255,255,0.9);
+            text-shadow: 0 2px 8px rgba(0,0,0,0.5);
+            animation: splashSymbol 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+        }
+
+        @keyframes splashSymbol {
+            0% {
+                opacity: 1;
+                transform: scale(1) translate(0, 0) rotate(0deg);
+            }
+            100% {
+                opacity: 0;
+                transform: scale(0.5) translate(var(--dx), var(--dy)) rotate(360deg);
+            }
+        }
+
+        @media (max-width: 480px) {
+            body {
+                padding: 10px;
+            }
+
+            .calc {
+                width: min(100%, 340px);
+                padding: 22px;
+                border-radius: 24px;
+            }
+
+            button {
+                height: 58px;
+                font-size: 20px;
+            }
+
+            #display {
+                height: 74px;
+                font-size: 28px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="calc">
+        <input type="text" id="display" readonly value="0">
+        <button class="sci-toggle" id="sciToggle" type="button">🔬 Scientific</button>
+        <div class="sci-row" id="sciRow">
+            <button class="func" type="button" data-unary="sqrt">√</button>
+            <button class="func" type="button" data-unary="square">x²</button>
+            <button class="func" type="button" data-action="negate">±</button>
+            <button class="func" type="button" data-action="pi">π</button>
+        </div>
+        <div class="buttons">
+            <button class="clear" type="button" data-action="clear">C</button>
+            <button class="num" type="button" data-action="backspace">⌫</button>
+            <button class="op" type="button" data-operator="/">/</button>
+            <button class="op" type="button" data-operator="*">×</button>
+
+            <button class="num" type="button" data-digit="7">7</button>
+            <button class="num" type="button" data-digit="8">8</button>
+            <button class="num" type="button" data-digit="9">9</button>
+            <button class="op" type="button" data-operator="%">%</button>
+
+            <button class="num" type="button" data-digit="4">4</button>
+            <button class="num" type="button" data-digit="5">5</button>
+            <button class="num" type="button" data-digit="6">6</button>
+            <button class="op" type="button" data-operator="-">-</button>
+
+            <button class="num" type="button" data-digit="1">1</button>
+            <button class="num" type="button" data-digit="2">2</button>
+            <button class="num" type="button" data-digit="3">3</button>
+            <button class="op" type="button" data-operator="+">+</button>
+
+            <button class="zero num" type="button" data-digit="0">0</button>
+            <button class="num" type="button" data-digit=".">.</button>
+            <button class="equals" type="button" data-action="calculate">=</button>
+        </div>
+        <div id="history"></div>
+    </div>
+
+    <script>
+        const display = document.getElementById('display');
+        const sciRow = document.getElementById('sciRow');
+        const sciToggle = document.getElementById('sciToggle');
+        const historyEl = document.getElementById('history');
+
+        let current = '0';
+        let previous = null;
+        let currentOperator = null;
+        let isSci = true;
+        let shouldResetDisplay = false;
+        let pendingOperatorSymbol = '';
+        let equationPreview = '';
+
+        function flashDisplay(type = 'glow') {
+            display.classList.remove('glow', 'error');
+            void display.offsetWidth;
+            display.classList.add(type);
+            setTimeout(() => display.classList.remove('glow', 'error'), 220);
+        }
+
+        function formatNumber(value) {
+            if (!Number.isFinite(value)) return 'Error';
+            return parseFloat(value.toFixed(10)).toString();
+        }
+
+        function updateDisplay() {
+            if (current === 'Error') {
+                display.value = 'Error';
+                return;
+            }
+
+            if (equationPreview) {
+                display.value = equationPreview;
+                return;
+            }
+
+            display.value = current;
+        }
+
+        function addToHistory(text) {
+            const item = document.createElement('div');
+            item.className = 'history-item';
+            item.textContent = text;
+            historyEl.prepend(item);
+
+            while (historyEl.children.length > 8) {
+                historyEl.removeChild(historyEl.lastChild);
+            }
+        }
+
+        function splashOperator(symbol, x, y) {
+            for (let i = 0; i < 12; i++) {
+                const splash = document.createElement('div');
+                splash.className = 'symbol-splash';
+                splash.textContent = symbol;
+                splash.style.left = x + 'px';
+                splash.style.top = y + 'px';
+                splash.style.setProperty('--dx', ((Math.random() - 0.5) * 200) + 'px');
+                splash.style.setProperty('--dy', ((Math.random() - 0.5) * 200) + 'px');
+                document.body.appendChild(splash);
+                setTimeout(() => splash.remove(), 800);
+            }
+        }
+
+        function inputDigit(digit) {
+            if (current === 'Error') {
+                current = digit === '.' ? '0.' : digit;
+                equationPreview = '';
+            } else if (shouldResetDisplay) {
+                current = digit === '.' ? '0.' : digit;
+                shouldResetDisplay = false;
+            } else if (digit === '.') {
+                if (!current.includes('.')) current += '.';
+            } else if (current === '0') {
+                current = digit;
+            } else {
+                current += digit;
+            }
+
+            if (previous !== null && currentOperator) {
+                equationPreview = `${formatNumber(previous)} ${pendingOperatorSymbol} ${current}`;
+            } else {
+                equationPreview = '';
+            }
+
+            updateDisplay();
+        }
+
+        function setOperator(op, button) {
+            if (current === 'Error') return;
+
+            const currentValue = parseFloat(current);
+
+            if (previous !== null && currentOperator && !shouldResetDisplay) {
+                calculate();
+                if (current === 'Error') return;
+                previous = parseFloat(current);
+            } else {
+                previous = currentValue;
+            }
+
+            currentOperator = op;
+            pendingOperatorSymbol = button ? button.textContent : op;
+            equationPreview = `${formatNumber(previous)} ${pendingOperatorSymbol}`;
+            shouldResetDisplay = true;
+            updateDisplay();
+
+            if (button) {
+                const rect = button.getBoundingClientRect();
+                splashOperator(button.textContent, rect.left + rect.width / 2, rect.top + rect.height / 2);
+            }
+        }
+
+        function calculate() {
+            if (currentOperator === null || previous === null || current === 'Error') return;
+
+            const curr = parseFloat(current);
+            let result;
+
+            try {
+                switch (currentOperator) {
+                    case '+':
+                        result = previous + curr;
+                        break;
+                    case '-':
+                        result = previous - curr;
+                        break;
+                    case '*':
+                        result = previous * curr;
+                        break;
+                    case '/':
+                        if (curr === 0) throw new Error('Division by zero');
+                        result = previous / curr;
+                        break;
+                    case '%':
+                        result = previous % curr;
+                        break;
+                    default:
+                        return;
+                }
+
+                const completedExpression = `${formatNumber(previous)} ${pendingOperatorSymbol || currentOperator} ${formatNumber(curr)} = ${formatNumber(result)}`;
+                addToHistory(completedExpression);
+                current = formatNumber(result);
+                previous = null;
+                currentOperator = null;
+                pendingOperatorSymbol = '';
+                equationPreview = '';
+                shouldResetDisplay = true;
+                updateDisplay();
+                flashDisplay('glow');
+            } catch (error) {
+                current = 'Error';
+                previous = null;
+                currentOperator = null;
+                pendingOperatorSymbol = '';
+                equationPreview = '';
+                shouldResetDisplay = true;
+                updateDisplay();
+                flashDisplay('error');
+            }
+        }
+
+        function applyUnary(type) {
+            if (current === 'Error') return;
+
+            const num = parseFloat(current);
+            let result;
+
+            switch (type) {
+                case 'sqrt':
+                    if (num < 0) {
+                        current = 'Error';
+                        updateDisplay();
+                        flashDisplay('error');
+                        return;
+                    }
+                    result = Math.sqrt(num);
+                    break;
+                case 'square':
+                    result = num * num;
+                    break;
+                default:
+                    return;
+            }
+
+            current = formatNumber(result);
+            equationPreview = '';
+            updateDisplay();
+            flashDisplay('glow');
+        }
+
+        function negate() {
+            if (current === 'Error') return;
+            current = formatNumber(parseFloat(current) * -1);
+            if (previous !== null && currentOperator) {
+                equationPreview = `${formatNumber(previous)} ${pendingOperatorSymbol} ${current}`;
+            }
+            updateDisplay();
+            flashDisplay('glow');
+        }
+
+        function insertPi() {
+            current = formatNumber(Math.PI);
+            shouldResetDisplay = false;
+            if (previous !== null && currentOperator) {
+                equationPreview = `${formatNumber(previous)} ${pendingOperatorSymbol} ${current}`;
+            } else {
+                equationPreview = '';
+            }
+            updateDisplay();
+            flashDisplay('glow');
+        }
+
+        function clearAll() {
+            current = '0';
+            previous = null;
+            currentOperator = null;
+            pendingOperatorSymbol = '';
+            equationPreview = '';
+            shouldResetDisplay = false;
+            updateDisplay();
+        }
+
+        function backspace() {
+            if (current === 'Error' || shouldResetDisplay) {
+                current = '0';
+                shouldResetDisplay = false;
+            } else {
+                current = current.slice(0, -1) || '0';
+            }
+
+            if (previous !== null && currentOperator && !shouldResetDisplay) {
+                equationPreview = `${formatNumber(previous)} ${pendingOperatorSymbol} ${current}`;
+            } else {
+                equationPreview = '';
+            }
+
+            updateDisplay();
+        }
+
+        function toggleSci() {
+            isSci = !isSci;
+            sciRow.classList.toggle('hidden', !isSci);
+            sciToggle.textContent = isSci ? '🔬 Scientific' : '📱 Basic';
+        }
+
+        document.addEventListener('click', (event) => {
+            const button = event.target.closest('button');
+            if (!button) return;
+
+            if (button.id === 'sciToggle') {
+                toggleSci();
+                return;
+            }
+
+            if (button.dataset.digit) {
+                inputDigit(button.dataset.digit);
+                return;
+            }
+
+            if (button.dataset.operator) {
+                setOperator(button.dataset.operator, button);
+                return;
+            }
+
+            if (button.dataset.unary) {
+                applyUnary(button.dataset.unary);
+                return;
+            }
+
+            if (button.dataset.action) {
+                switch (button.dataset.action) {
+                    case 'calculate':
+                        calculate();
+                        break;
+                    case 'clear':
+                        clearAll();
+                        break;
+                    case 'backspace':
+                        backspace();
+                        break;
+                    case 'negate':
+                        negate();
+                        break;
+                    case 'pi':
+                        insertPi();
+                        break;
+                }
+            }
+        });
+
+        document.addEventListener('keydown', (event) => {
+            const key = event.key;
+
+            if (/[0-9]/.test(key)) {
+                inputDigit(key);
+                return;
+            }
+
+            if (key === '.') {
+                inputDigit('.');
+                return;
+            }
+
+            if (['+', '-', '*', '/', '%'].includes(key)) {
+                setOperator(key);
+                return;
+            }
+
+            if (key === 'Enter' || key === '=') {
+                event.preventDefault();
+                calculate();
+                return;
+            }
+
+            if (key === 'Backspace') {
+                event.preventDefault();
+                backspace();
+                return;
+            }
+
+            if (key === 'Escape' || key.toLowerCase() === 'c') {
+                clearAll();
+                return;
+            }
+
+            if (key.toLowerCase() === 'p') {
+                insertPi();
+                return;
+            }
+        });
+
+        updateDisplay();
+    </script>
+</body>
+</html>
